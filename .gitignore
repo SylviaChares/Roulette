@@ -1,0 +1,164 @@
+# .gitignore
+# ==========
+# Definiert Dateien/Verzeichnisse, die nicht in Git getrackt werden sollen
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.class
+.Python
+
+# PyInstaller
+*.manifest
+*.spec
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.mypy_chache
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+.claude
+
+# === IDE / EDITOR ===
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# === PROJEKT-SPEZIFISCH ===
+
+# Umgebungsvariablen (SENSITIVE!)
+.env
+#.env.local
+#.env.*.local
+
+# Google Cloud Credentials (SENSITIVE!)
+#*.json
+!.env.example
+
+# chroma_db
+chroma_db/
+
+# Logs
+*.log
+logs/
+
+# Output-Dateien
+#output/
+#*.txt
+!requirements.txt
+!README.txt
+SOURCES.txt
+
+# Temporaere Dateien
+tmp/
+temp/
+*.tmp
+
+# Dokumente (potentiell vertraulich)
+#documents/*.pdf
+#documents/*.txt
+#documents/*.docx
+
+# Backup-Dateien
+*.bak
+*.backup
+*~
+
+# === BETRIEBSSYSTEM ===
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+.directory
+
+
+# Temporary Upload Files
+tmp_*
+
+# === SONSTIGES ===
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*.ipynb
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Ordner nur lokal
+.sylvie/
+.google-cloud/
+backup/
+
+# Optional: große Daten/Exportdateien (nur falls sie NICHT versioniert werden sollen)
+# *.xlsx
+# *.xlsm
+# *.xlsb
+# *.csv
+!context_for_ai.txt
+# Added by code-review-graph
+.code-review-graph/
