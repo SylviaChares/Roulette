@@ -387,7 +387,7 @@ class RouletteApp(tk.Tk):
         self.last_result = None
         self.current_mode.set("plein")
         self.stake_var.set("10")
-        self.rounds_var.set("10")
+        self.rounds_var.set("100")
         self.round_index = 0
         self.balance_history = [self.balance]
         self._lbl_progress.config(text="")
@@ -465,6 +465,7 @@ class RouletteApp(tk.Tk):
             if btn is not None:
                 self._create_chip_marker(btn)
 
+
     def _create_chip_marker(self, target_btn: tk.Button) -> None:
         parent = target_btn.master
         btn_w = target_btn.winfo_width()
@@ -491,11 +492,53 @@ class RouletteApp(tk.Tk):
             width=1,
         )
         marker.place(x=chip_x, y=chip_y, anchor="center")
+        # Chip-Entfernung per Klick ermöglichen
+        marker.bind("<Button-1>", lambda event, btn=target_btn: self.on_chip_click(btn))
         self._chip_markers.append(marker)
+
+    def on_chip_click(self, btn: tk.Button) -> None:
+        """Entfernt den zugehörigen Einsatz, wenn auf einen Chip geklickt wird."""
+        # Prüfen, ob Button eine Zahl (Innenfeld) oder ein Außentyp ist
+        number = None
+        bet_type = None
+        # Innenfeld: Zahl
+        for n, b in self._number_buttons.items():
+            if b == btn:
+                number = n
+                break
+        # Außentyp
+        if number is None:
+            for t, b in self._outside_buttons.items():
+                if b == btn:
+                    bet_type = t
+                    break
+
+        # Einsatz entfernen
+        removed = False
+        if number is not None:
+            # Finde alle Bets, die diese Zahl enthalten (und Innenfeld sind)
+            inside_types = {"plein", "cheval", "transversale", "carre", "sixain"}
+            for bet in list(self.active_bets):
+                if bet["type"] in inside_types and number in bet["numbers"]:
+                    self.balance += bet["amount"]
+                    self.active_bets.remove(bet)
+                    removed = True
+                    break
+        elif bet_type is not None:
+            for bet in list(self.active_bets):
+                if bet["type"] == bet_type:
+                    self.balance += bet["amount"]
+                    self.active_bets.remove(bet)
+                    removed = True
+                    break
+        if removed:
+            self.update_ui()
+        else:
+            self.show_error("Zu diesem Chip wurde kein Einsatz gefunden.")
 
     def _bets_summary(self) -> str:
         if not self.active_bets:
-            return "Keine aktiven Einsaetze"
+            return "Keine aktiven Einsätze"
         parts = []
         for bet in self.active_bets:
             label = gl.BET_LABELS.get(bet["type"], bet["type"])
@@ -504,7 +547,7 @@ class RouletteApp(tk.Tk):
             elif bet["type"] in ("cheval", "transversale", "carre", "sixain"):
                 label = f"{label} {bet['numbers']}"
             parts.append(f"{label}: {bet['amount']} EUR")
-        return "Einsaetze: " + ", ".join(parts)
+        return "Einsätze: " + ", ".join(parts)
 
     def _draw_balance_chart(self) -> None:
         c = self._chart_canvas
@@ -612,7 +655,7 @@ class RouletteApp(tk.Tk):
             self.last_result = result
             winnings = gl.calculate_winnings(result, self.active_bets)
             self.balance += winnings
-            self.active_bets = []
+            self.active_bets = [dict(b) for b in template_bets]
             self._record_round()
 
             delta = self.balance - start_balance
@@ -634,6 +677,9 @@ class RouletteApp(tk.Tk):
         def _finish(done_rounds: int, *, ruined: bool) -> None:
             self.auto_play_active = False
             self._enable_controls()
+            # Einsaetze fuer sichtbare Chip-Overlays nach Auto-Play beibehalten.
+            self.active_bets = [dict(b) for b in template_bets]
+            self.update_ui()
             final_delta = self.balance - start_balance
             sign = "+" if final_delta >= 0 else ""
             lines = [

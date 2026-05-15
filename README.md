@@ -111,8 +111,8 @@ Roulette/
 │   ├── ui.py           # Tkinter-Interface
 │   └── main.py         # Einstiegspunkt
 ├── risiko/
-│   ├── roulette_markov_v01–v03.py
-│   ├── roulette_monte_carlo_v01.py
-│   └── vier_modelle_einfach.py
+│   └── simulation_engine.py
+├── output/
+│   └── roulette_csv_realistic
 └── roulette_plan.md    # Ursprünglicher Implementierungsplan
 ```
