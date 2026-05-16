@@ -1,3 +1,9 @@
+"""
+Anwendung:
+    python roulette/main.py
+"""
+
+
 try:
     from roulette.ui import RouletteApp
 except ModuleNotFoundError:

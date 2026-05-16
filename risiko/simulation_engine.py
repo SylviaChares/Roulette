@@ -2,6 +2,9 @@
 Voll realistische europäische Roulette-Simulation mit Integer-Budgets,
 Median-Auswertung und CSV-Export.
 
+Anwendung:
+    python risiko/simulation_engine.py
+
 Merkmale
 - Reales europäisches Roulette mit Zahlen 0-36
 - Zero wird als eigener Verlustfall behandelt
@@ -62,6 +65,11 @@ class Strategy:
         gain = self.bet_func(bankroll, rng)
         return int(gain)
 
+    def reset(self) -> None:
+        reset_func = getattr(self.bet_func, "reset", None)
+        if callable(reset_func):
+            reset_func()
+
 
 def even_chance_bet(covered_numbers: set[int], stake: int = 1) -> Callable[[int, random.Random], int]:
     def _bet(bankroll: int, rng: random.Random) -> int:
@@ -103,6 +111,54 @@ def two_dozens_bet_factory(dozen_a: set[int], dozen_b: set[int], stake_per_dozen
         number = rng.randint(0, 36)
         win = number in covered_numbers
         return stake_per_dozen if win else -total_stake
+    return _bet
+
+
+def rotating_two_dozens_bet_factory(
+    start_pair: tuple[int, int] = (1, 2),
+    stake_per_dozen: int = 1,
+) -> Callable[[int, random.Random], int]:
+    if stake_per_dozen < 1:
+        raise ValueError("stake_per_dozen muss >= 1 sein.")
+
+    pair = tuple(int(v) for v in start_pair)
+    if len(pair) != 2:
+        raise ValueError("start_pair muss genau zwei Dutzend-Indizes enthalten.")
+
+    start_pair_set = frozenset(pair)
+    if len(start_pair_set) != 2 or not start_pair_set.issubset({1, 2, 3}):
+        raise ValueError("start_pair muss aus zwei verschiedenen Werten aus {1, 2, 3} bestehen.")
+
+    total_stake = 2 * stake_per_dozen
+    current_pair = start_pair_set
+
+    def _bet(bankroll: int, rng: random.Random) -> int:
+        nonlocal current_pair
+        if bankroll < total_stake:
+            return 0
+
+        number = rng.randint(0, 36)
+        if number == 0:
+            return -total_stake
+
+        if number <= 12:
+            winning_dozen = 1
+        elif number <= 24:
+            winning_dozen = 2
+        else:
+            winning_dozen = 3
+
+        if winning_dozen in current_pair:
+            current_pair = frozenset({1, 2, 3} - {winning_dozen})
+            return stake_per_dozen
+
+        return -total_stake
+
+    def _reset() -> None:
+        nonlocal current_pair
+        current_pair = start_pair_set
+
+    _bet.reset = _reset
     return _bet
 
 
@@ -414,6 +470,9 @@ def simulate_strategies(
     ]
 
     for _ in range(n_simulations):
+        for strategy in strategies:
+            strategy.reset()
+
         budgets = [int(start_budget)] * n_strategies
         active = [True] * n_strategies
         ruined = [False] * n_strategies
@@ -560,6 +619,7 @@ if __name__ == "__main__":
         Strategy("passe", 1, even_chance_bet(HIGH_NUMBERS, stake=1)),
         Strategy("1_dutzend", 1, dozen_bet_factory(DOZEN_1, stake=1)),
         Strategy("2_dutzende_1_2", 2, two_dozens_bet_factory(DOZEN_1, DOZEN_2, stake_per_dozen=1)),
+        Strategy("2_dutzende_rotierend_1_2", 2, rotating_two_dozens_bet_factory(start_pair=(1, 2), stake_per_dozen=1)),
         Strategy("kolonne_1", 1, column_bet_factory(COLUMN_1, stake=1)),
         Strategy("plein_17", 1, straight_up_bet_factory(17, stake=1)),
     ]

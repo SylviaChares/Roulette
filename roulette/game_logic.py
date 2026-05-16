@@ -43,6 +43,8 @@ OUTSIDE_BETS: dict[str, frozenset[int]] = {
     "colonne_3":   frozenset(range(3, 37, 3)),
 }
 
+DOUZINE_BET_TYPES: frozenset[str] = frozenset({"douzaine_1", "douzaine_2", "douzaine_3"})
+
 # Etiketten für die Einsatzanzeige
 BET_LABELS: dict[str, str] = {
     "rouge": "Rot", "noir": "Schwarz", "pair": "Gerade", "impair": "Ungerade",
@@ -148,6 +150,31 @@ def spin() -> int:
 
 def create_bet(bet_type: str, numbers: list[int], amount: int) -> dict:
     return {"type": bet_type, "numbers": list(numbers), "amount": amount}
+
+
+def douzaine_bet_type(dozen_index: int) -> str:
+    if dozen_index not in (1, 2, 3):
+        raise ValueError("dozen_index muss 1, 2 oder 3 sein.")
+    return f"douzaine_{dozen_index}"
+
+
+def douzaine_index_from_bet_type(bet_type: str) -> int:
+    if bet_type not in DOUZINE_BET_TYPES:
+        raise ValueError(f"Kein Dutzend-Einsatztyp: {bet_type}")
+    return int(bet_type.rsplit("_", maxsplit=1)[1])
+
+
+def result_dozen_index(result: int) -> int | None:
+    if result == 0:
+        return None
+    return NUMBER_PROPS[result]["dozen"]
+
+
+def rotate_two_dozen_pair(winning_dozen: int) -> tuple[int, int]:
+    if winning_dozen not in (1, 2, 3):
+        raise ValueError("winning_dozen muss 1, 2 oder 3 sein.")
+    pair = tuple(sorted({1, 2, 3} - {winning_dozen}))
+    return pair[0], pair[1]
 
 
 def calculate_winnings(result: int, bets: list[dict]) -> int:
