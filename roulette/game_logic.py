@@ -195,3 +195,19 @@ def number_label(n: int) -> str:
     color = NUMBER_PROPS[n]["color"]
     farbe = {"red": "Rot", "black": "Schwarz", "green": "Grün"}[color]
     return f"{n} ({farbe})"
+
+
+def simulate_baseline_winnings(balance: int, bets: list[dict]) -> int:
+    """
+    Simulates the winnings for baseline bets without any progression logic.
+    This function calculates the net winnings based on the current balance and bets.
+
+    Args:
+        balance (int): The current balance.
+        bets (list[dict]): The list of active bets.
+
+    Returns:
+        int: The net winnings for the baseline bets.
+    """
+    result = spin()
+    return calculate_winnings(result, bets) - sum(bet["amount"] for bet in bets)

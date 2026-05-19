@@ -31,6 +31,7 @@ _FONT_TITLE = ("Segoe UI Semibold", 14)
 _FONT_LABEL = ("Segoe UI", 10)
 _FONT_BTN = ("Segoe UI Semibold", 10)
 _FONT_SMALL = ("Segoe UI", 9)
+_FONT_MONO = ("Consolas", 9)
 
 
 class RouletteApp(tk.Tk):
@@ -48,10 +49,12 @@ class RouletteApp(tk.Tk):
         self.stake_var = tk.StringVar(value="10")
         self.rounds_var = tk.StringVar(value="100")
         self.rotate_two_dozens_var = tk.BooleanVar(value=False)
+        self.progression_var = tk.StringVar(value="normal")
         self.auto_play_active: bool = False
 
         self.round_index: int = 0
         self.balance_history: list[int] = [self.balance]
+        self.round_history: list[dict] = []
         self.compare_balance_points: list[tuple[int, int]] = []
         self.show_compare_line: bool = False
         self._number_buttons: dict[int, tk.Button] = {}
@@ -59,8 +62,22 @@ class RouletteApp(tk.Tk):
         self._chip_markers: list[tk.Canvas] = []
 
         self._build_info_bar()
+
+        self._center_frame = tk.Frame(self, bg=_BG)
+        self._center_frame.pack(fill="both")
+        self._left_col = tk.Frame(self._center_frame, bg=_BG)
+        self._left_col.pack(side="left", fill="both")
+        self._right_col = tk.Frame(
+            self._center_frame,
+            bg=_CARD,
+            highlightthickness=1,
+            highlightbackground=_GOLD,
+        )
+        self._right_col.pack(side="left", fill="y", padx=(6, 10), pady=6)
+
         self._build_game_area()
         self._build_history_chart()
+        self._build_round_history_panel()
         self._build_control_bar()
         self._build_progress_bar()
         self.update_ui()
@@ -73,7 +90,7 @@ class RouletteApp(tk.Tk):
         bar = tk.Frame(self, bg=_CARD, highlightthickness=1, highlightbackground=_GOLD, pady=8)
         bar.pack(fill="x", padx=10, pady=(10, 6))
 
-        self._lbl_balance = tk.Label(bar, text="", bg=_CARD, fg=_GOLD, font=_FONT_TITLE)
+        self._lbl_balance = tk.Label(bar, text="", bg=_CARD, fg=_GOLD, font=_FONT_TITLE, width=21, anchor="w")
         self._lbl_balance.pack(side="left", padx=16)
 
         self._chk_rotate = tk.Checkbutton(
@@ -94,11 +111,29 @@ class RouletteApp(tk.Tk):
         )
         self._chk_rotate.pack(side="right", padx=(4, 12))
 
-        self._lbl_result = tk.Label(bar, text="Letzter Wurf: -", bg=_CARD, fg=_FG, font=_FONT_LABEL)
+        tk.Label(bar, text="Progression:", bg=_CARD, fg=_MUTED, font=_FONT_SMALL).pack(side="right", padx=(12, 4))
+        for label, value in [("Normal", "normal"), ("Marginale", "marginale"), ("Anti-Marginal", "anti_marginale")]:
+            tk.Radiobutton(
+                bar,
+                text=label,
+                variable=self.progression_var,
+                value=value,
+                bg=_CARD,
+                fg=_FG,
+                selectcolor=_PANEL,
+                activebackground=_CARD,
+                activeforeground=_ACCENT,
+                font=_FONT_SMALL,
+                highlightthickness=0,
+                bd=0,
+                padx=4,
+            ).pack(side="right")
+
+        self._lbl_result = tk.Label(bar, text="Letzter Wurf: -", bg=_CARD, fg=_FG, font=_FONT_LABEL, width=27, anchor="w")
         self._lbl_result.pack(side="right", padx=16)
 
     def _build_game_area(self) -> None:
-        area = tk.Frame(self, bg=_CARD, highlightthickness=1, highlightbackground=_GOLD)
+        area = tk.Frame(self._left_col, bg=_CARD, highlightthickness=1, highlightbackground=_GOLD)
         area.pack(padx=10, pady=6)
 
         self._build_mode_selector(area)
@@ -237,7 +272,7 @@ class RouletteApp(tk.Tk):
         return btn
 
     def _build_history_chart(self) -> None:
-        card = tk.Frame(self, bg=_CARD, highlightthickness=1, highlightbackground=_GOLD)
+        card = tk.Frame(self._left_col, bg=_CARD, highlightthickness=1, highlightbackground=_GOLD)
         card.pack(fill="x", padx=10, pady=(0, 6))
 
         tk.Label(
@@ -260,6 +295,70 @@ class RouletteApp(tk.Tk):
             highlightthickness=0,
         )
         self._chart_canvas.pack(padx=10, pady=(0, 10))
+
+    def _build_round_history_panel(self) -> None:
+        parent = self._right_col
+
+        tk.Label(
+            parent,
+            text="Spielverlauf",
+            bg=_CARD,
+            fg=_GOLD,
+            font=_FONT_BTN,
+            anchor="w",
+            padx=10,
+            pady=6,
+        ).pack(fill="x")
+
+        tk.Frame(parent, bg=_GRID, height=1).pack(fill="x")
+
+        self._lbl_win_rate = tk.Label(
+            parent,
+            text="Gewinnquote: -",
+            bg=_CARD,
+            fg=_MUTED,
+            font=_FONT_SMALL,
+            anchor="w",
+            padx=10,
+            pady=4,
+        )
+        self._lbl_win_rate.pack(fill="x")
+
+        tk.Frame(parent, bg=_GRID, height=1).pack(fill="x")
+
+        tk.Label(
+            parent,
+            text=" Rd.  Zahl       Netto    Saldo",
+            bg=_PANEL,
+            fg=_MUTED,
+            font=_FONT_MONO,
+            anchor="w",
+            padx=4,
+            pady=2,
+        ).pack(fill="x")
+
+        list_frame = tk.Frame(parent, bg=_PANEL)
+        list_frame.pack(fill="both", expand=True, padx=0, pady=0)
+
+        scrollbar = tk.Scrollbar(list_frame, orient="vertical", bg=_PANEL, troughcolor=_PANEL_ALT)
+        scrollbar.pack(side="right", fill="y")
+
+        self._history_listbox = tk.Listbox(
+            list_frame,
+            yscrollcommand=scrollbar.set,
+            bg=_PANEL,
+            fg=_FG,
+            font=_FONT_MONO,
+            selectbackground=_PANEL_ALT,
+            selectforeground=_FG,
+            activestyle="none",
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            width=32,
+        )
+        self._history_listbox.pack(side="left", fill="both", expand=True)
+        scrollbar.config(command=self._history_listbox.yview)
 
     def _build_control_bar(self) -> None:
         bar = tk.Frame(self, bg=_CARD, pady=8, highlightthickness=1, highlightbackground=_GOLD)
@@ -387,10 +486,12 @@ class RouletteApp(tk.Tk):
 
         result = gl.spin()
         self.last_result = result
+        total_stake = sum(b["amount"] for b in self.active_bets)
         winnings = gl.calculate_winnings(result, self.active_bets)
+        net = winnings - total_stake
         self.balance += winnings
         self.active_bets = []
-        self._record_round()
+        self._record_round(result, net)
         self.update_ui()
 
         result_text = gl.number_label(result)
@@ -411,6 +512,7 @@ class RouletteApp(tk.Tk):
         self.rounds_var.set("100")
         self.round_index = 0
         self.balance_history = [self.balance]
+        self.round_history = []
         self.compare_balance_points = []
         self.show_compare_line = False
         self._lbl_progress.config(text="")
@@ -420,9 +522,15 @@ class RouletteApp(tk.Tk):
     # Hilfsmethoden
     # ------------------------------------------------------------------
 
-    def _record_round(self) -> None:
+    def _record_round(self, number: int, net: int) -> None:
         self.round_index += 1
         self.balance_history.append(self.balance)
+        self.round_history.append({
+            "round": self.round_index,
+            "number": number,
+            "net": net,
+            "balance": self.balance,
+        })
 
     def _extract_two_douzaine_setup(self, bets: list[dict]) -> tuple[tuple[int, int], tuple[int, int]] | None:
         if len(bets) != 2:
@@ -491,6 +599,48 @@ class RouletteApp(tk.Tk):
         self._lbl_bets.config(text=self._bets_summary())
         self._refresh_bet_chips()
         self._draw_balance_chart()
+        self._refresh_round_history()
+
+    def _refresh_round_history(self) -> None:
+        total = len(self.round_history)
+        if total == 0:
+            self._lbl_win_rate.config(text="Gewinnquote: -")
+        else:
+            won = sum(1 for r in self.round_history if r["net"] > 0)
+            pct = won / total * 100
+            self._lbl_win_rate.config(
+                text=f"Gewinnquote: {pct:.1f}%  |  Gewonnen: {won} / {total}"
+            )
+
+        lb = self._history_listbox
+        lb.delete(0, tk.END)
+        for entry in self.round_history:
+            n = entry["number"]
+            if n == 0:
+                sym = "●"
+                color_char = " "
+            elif n in gl.RED:
+                sym = "■"
+                color_char = "R"
+            else:
+                sym = "■"
+                color_char = "S"
+            net = entry["net"]
+            net_str = f"+{net}" if net >= 0 else str(net)
+            line = (
+                f" {entry['round']:>3}.  "
+                f"{n:>2}{sym}{color_char}  "
+                f"{net_str:>7} EUR  "
+                f"{entry['balance']:>5} EUR"
+            )
+            lb.insert(tk.END, line)
+            if net > 0:
+                lb.itemconfigure(tk.END, fg=_ACCENT)
+            elif net < 0:
+                lb.itemconfigure(tk.END, fg="#e06060")
+            else:
+                lb.itemconfigure(tk.END, fg=_MUTED)
+        lb.yview_moveto(1.0)
 
     def _refresh_bet_chips(self) -> None:
         for marker in self._chip_markers:
@@ -637,7 +787,8 @@ class RouletteApp(tk.Tk):
             c.create_line(left, y, right, y, fill=_GRID)
             c.create_text(left - 8, y, text=str(int(round(value))), fill=_MUTED, font=_FONT_SMALL, anchor="e")
 
-        x_max = max(self.round_index, 1)
+        compare_round_max = max((round_no for round_no, _ in self.compare_balance_points), default=0)
+        x_max = max(self.round_index, compare_round_max, 1)
         x_ticks = min(6, x_max)
         for i in range(x_ticks + 1):
             frac = i / max(1, x_ticks)
@@ -674,15 +825,16 @@ class RouletteApp(tk.Tk):
             compare_points: list[float] = []
             for round_no, compare_balance in self.compare_balance_points:
                 compare_points.extend([map_x(round_no), map_y(compare_balance)])
-            c.create_line(*compare_points, fill=_MUTED, width=1, smooth=True)
-            c.create_text(
-                right - 6,
-                top + 10,
-                text="duenn: statisch, dick: rotierend",
-                fill=_MUTED,
-                font=_FONT_SMALL,
-                anchor="ne",
-            )
+            if len(compare_points) >= 4:
+                c.create_line(*compare_points, fill=_MUTED, width=1, smooth=True, dash=(4, 2))
+                c.create_text(
+                    right - 6,
+                    top + 10,
+                    text="Vergleich: unveraendert",
+                    fill=_MUTED,
+                    font=_FONT_SMALL,
+                    anchor="ne",
+                )
 
         for i in range(0, len(points), 2):
             c.create_oval(points[i] - 2, points[i + 1] - 2, points[i] + 2, points[i + 1] + 2, fill=_ACCENT, outline="")
@@ -700,13 +852,32 @@ class RouletteApp(tk.Tk):
             self.show_error("Bitte zuerst Einsaetze setzen.")
             return
 
+        # Im Normalfall keine Vergleichslinie vorbereiten.
+        self.compare_balance_points = []
+        self.show_compare_line = False
+
+        self.auto_play_active = True
+        self._lbl_progress.config(text="Auto-Play aktiv...")
+        self.update_ui()
+        self.after(100, self._auto_play_step)
+
+    def _auto_play_step(self) -> None:
+        if not self.auto_play_active:
+            return
+        if not self.active_bets:
+            self.show_error("Bitte zuerst Einsaetze setzen.")
+            return
+
         total_rounds = self._parse_rounds()
         if total_rounds is None:
             return
 
         template_bets: list[dict] = [dict(b) for b in self.active_bets]
-        min_bet = sum(b["amount"] for b in template_bets)
-        start_balance = self.balance + min_bet
+        base_min_bet = sum(b["amount"] for b in template_bets)
+        start_balance = self.balance + base_min_bet
+
+        progression: str = self.progression_var.get()
+        current_multiplier: int = 1
 
         rotating_setup = self._extract_two_douzaine_setup(template_bets)
         rotating_active = bool(self.rotate_two_dozens_var.get() and rotating_setup is not None)
@@ -716,34 +887,54 @@ class RouletteApp(tk.Tk):
         slot_amounts: tuple[int, int] | None = None
         compare_balance = self.balance
 
-        self.show_compare_line = rotating_active
-        self.compare_balance_points = []
         if rotating_active and rotating_setup is not None:
+            self.show_compare_line = True
             current_pair, slot_amounts = rotating_setup
             static_pair = current_pair
             self.compare_balance_points = [(self.round_index, compare_balance)]
+        elif progression != "normal":
+            self.show_compare_line = True
+            self.compare_balance_points = [(self.round_index, compare_balance)]
+        else:
+            self.compare_balance_points = []
+            self.show_compare_line = False
 
         self.auto_play_active = True
         self._disable_controls()
-        if rotating_active:
+        if progression != "normal":
+            prog_label = "Marginale" if progression == "marginale" else "Anti-Marginal"
+            self._lbl_progress.config(text=f"Auto-Play startet - {total_rounds} Runden ({prog_label}) ...")
+        elif rotating_active:
             self._lbl_progress.config(text=f"Auto-Play startet - {total_rounds} Runden (rotierend) ...")
         else:
             self._lbl_progress.config(text=f"Auto-Play startet - {total_rounds} Runden ...")
 
         def _play_round(runde: int) -> None:
-            nonlocal current_pair, compare_balance
+            nonlocal current_pair, compare_balance, current_multiplier
+            used_multiplier = current_multiplier
+            current_stake = base_min_bet * used_multiplier
+
             if runde > 1:
-                if self.balance < min_bet:
+                if self.balance < current_stake:
                     _finish(runde - 1, ruined=True)
                     return
-                self.balance -= min_bet
+                self.balance -= current_stake
 
                 if rotating_active:
                     if compare_balance > 0:
-                        if compare_balance < min_bet:
+                        if compare_balance < current_stake:
                             compare_balance = 0
                         else:
-                            compare_balance -= min_bet
+                            compare_balance -= current_stake
+                elif progression != "normal":
+                    if compare_balance > 0:
+                        compare_balance = max(0, compare_balance - base_min_bet)
+
+            if progression != "normal":
+                self.active_bets = [
+                    {**b, "amount": b["amount"] * used_multiplier} for b in template_bets
+                ]
+            else:
                 self.active_bets = [dict(b) for b in template_bets]
 
             result = gl.spin()
@@ -752,6 +943,9 @@ class RouletteApp(tk.Tk):
             if rotating_active and current_pair is not None and static_pair is not None and slot_amounts is not None:
                 round_bets = self._build_douzaine_pair_bets(current_pair, slot_amounts)
                 static_bets = self._build_douzaine_pair_bets(static_pair, slot_amounts)
+                if used_multiplier != 1:
+                    round_bets = [{**b, "amount": b["amount"] * used_multiplier} for b in round_bets]
+                    static_bets = [{**b, "amount": b["amount"] * used_multiplier} for b in static_bets]
                 winnings = gl.calculate_winnings(result, round_bets)
                 if compare_balance > 0:
                     compare_balance += gl.calculate_winnings(result, static_bets)
@@ -760,21 +954,38 @@ class RouletteApp(tk.Tk):
                     current_pair = gl.rotate_two_dozen_pair(winning_dozen)
             else:
                 winnings = gl.calculate_winnings(result, self.active_bets)
+                if progression != "normal" and compare_balance > 0:
+                    compare_balance += gl.calculate_winnings(result, template_bets)
 
             self.balance += winnings
-            self.active_bets = [dict(b) for b in template_bets]
-            self._record_round()
+            round_net = winnings - current_stake
 
-            if rotating_active:
+            # Multiplikator nach Progression anpassen
+            if progression == "marginale":
+                current_multiplier = 1 if round_net > 0 else current_multiplier * 2
+            elif progression == "anti_marginale":
+                current_multiplier = current_multiplier * 2 if round_net > 0 else 1
+
+            # Chip-Overlays immer am Template-Einsatz (Basis) darstellen
+            self.active_bets = [dict(b) for b in template_bets]
+            self._record_round(result, round_net)
+
+            if rotating_active or progression != "normal":
                 self.compare_balance_points.append((self.round_index, compare_balance))
 
             delta = self.balance - start_balance
             sign = "+" if delta >= 0 else ""
+            if progression != "normal":
+                prog_label = "Marginale" if progression == "marginale" else "Anti-Marginal"
+                mult_text = f" | {prog_label}: x{used_multiplier}"
+            else:
+                mult_text = ""
             self._lbl_progress.config(
                 text=(
                     f"Runde {runde}/{total_rounds} | "
                     f"Saldo: {self.balance} EUR | "
                     f"Gesamt: {sign}{delta} EUR"
+                    f"{mult_text}"
                 )
             )
             self.update_ui()

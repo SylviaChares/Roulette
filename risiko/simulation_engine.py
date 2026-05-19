@@ -175,6 +175,89 @@ def straight_up_bet_factory(target_number: int, stake: int = 1) -> Callable[[int
     return _bet
 
 
+def martingale_bet_factory(
+    covered_numbers: set[int],
+    base_stake: int = 1,
+    payout_factor: int = 1,
+    max_doublings: int | None = None,
+) -> Callable[[int, random.Random], int]:
+    """Marginale-Strategie: Einsatz verdoppeln nach Verlust, Reset nach Gewinn.
+
+    payout_factor=1 fuer einfache Chancen (1:1), payout_factor=2 fuer Dutzende/Kolonnen (2:1).
+    max_doublings begrenzt die maximale Einsatzverdopplung (None = unbegrenzt).
+    """
+    if base_stake < 1:
+        raise ValueError("base_stake muss >= 1 sein.")
+    if payout_factor < 1:
+        raise ValueError("payout_factor muss >= 1 sein.")
+
+    max_stake = base_stake * (2 ** max_doublings) if max_doublings is not None else None
+    current_stake = base_stake
+
+    def _bet(bankroll: int, rng: random.Random) -> int:
+        nonlocal current_stake
+        # All-in wenn Guthaben kleiner als aktueller Einsatz
+        actual_stake = min(current_stake, bankroll)
+        number = rng.randint(0, 36)
+        if number in covered_numbers:
+            current_stake = base_stake
+            return payout_factor * actual_stake
+        else:
+            next_stake = current_stake * 2
+            if max_stake is not None:
+                next_stake = min(next_stake, max_stake)
+            current_stake = next_stake
+            return -actual_stake
+
+    def _reset() -> None:
+        nonlocal current_stake
+        current_stake = base_stake
+
+    _bet.reset = _reset
+    return _bet
+
+
+def anti_martingale_bet_factory(
+    covered_numbers: set[int],
+    base_stake: int = 1,
+    payout_factor: int = 1,
+    max_doublings: int | None = None,
+) -> Callable[[int, random.Random], int]:
+    """Anti-Marginal-Strategie: Einsatz verdoppeln nach Gewinn, Reset nach Verlust.
+
+    payout_factor=1 fuer einfache Chancen (1:1), payout_factor=2 fuer Dutzende/Kolonnen (2:1).
+    max_doublings begrenzt die maximale Einsatzverdopplung (None = unbegrenzt).
+    """
+    if base_stake < 1:
+        raise ValueError("base_stake muss >= 1 sein.")
+    if payout_factor < 1:
+        raise ValueError("payout_factor muss >= 1 sein.")
+
+    max_stake = base_stake * (2 ** max_doublings) if max_doublings is not None else None
+    current_stake = base_stake
+
+    def _bet(bankroll: int, rng: random.Random) -> int:
+        nonlocal current_stake
+        actual_stake = min(current_stake, bankroll)
+        number = rng.randint(0, 36)
+        if number in covered_numbers:
+            next_stake = current_stake * 2
+            if max_stake is not None:
+                next_stake = min(next_stake, max_stake)
+            current_stake = next_stake
+            return payout_factor * actual_stake
+        else:
+            current_stake = base_stake
+            return -actual_stake
+
+    def _reset() -> None:
+        nonlocal current_stake
+        current_stake = base_stake
+
+    _bet.reset = _reset
+    return _bet
+
+
 def export_results_to_csv(results: Dict[str, Any], output_dir: str = "output/roulette_csv_realistic") -> None:
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
@@ -622,6 +705,10 @@ if __name__ == "__main__":
         Strategy("2_dutzende_rotierend_1_2", 2, rotating_two_dozens_bet_factory(start_pair=(1, 2), stake_per_dozen=1)),
         Strategy("kolonne_1", 1, column_bet_factory(COLUMN_1, stake=1)),
         Strategy("plein_17", 1, straight_up_bet_factory(17, stake=1)),
+        Strategy("marginale_rot", 1, martingale_bet_factory(RED_NUMBERS, base_stake=1, payout_factor=1)),
+        Strategy("anti_marginale_rot", 1, anti_martingale_bet_factory(RED_NUMBERS, base_stake=1, payout_factor=1)),
+        Strategy("marginale_1_dutzend", 1, martingale_bet_factory(DOZEN_1, base_stake=1, payout_factor=2)),
+        Strategy("anti_marginale_1_dutzend", 1, anti_martingale_bet_factory(DOZEN_1, base_stake=1, payout_factor=2)),
     ]
 
     res = simulate_strategies(
